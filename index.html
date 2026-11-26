@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1f2a1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Meadowvale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: cozy, warm storybook village at golden hour
+IDEA: a parchment farm ledger floating over a living painting
+PICTURE: the 3D world fills the whole screen; UI is small honey-and-cream tags
+COLOUR and TYPE: parchment #fff7e6, bark ink #4a3423, leaf #5a9a3c, honey #f2b544; Fredoka titles + Nunito
+LAYOUT: HUD hugs the top corners, thumb controls at the bottom, bottom-sheet panels
+*/
+:root{color-scheme:light;--paper:#fff7e6;--paper2:#f6e8cb;--ink:#4a3423;--ink2:#7a5c44;--leaf:#5a9a3c;--leaf2:#467d2d;--honey:#f2b544;--rose:#e0705a;--line:rgba(74,52,35,.16);
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#1f2a1c;color:var(--ink);font:15px/1.45 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ic{display:inline-grid;width:22px;height:22px;flex:none}.ic svg{width:100%;height:100%}.ic.xs{width:15px;height:15px;vertical-align:-3px}.ic.big{width:38px;height:38px}
+h1,h2,h3,h4,.btn,.chip b,.label b{font-family:Fredoka,Nunito,sans-serif}
+
+/* HUD */
+#hud{position:fixed;top:calc(var(--st) + 10px);left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none;opacity:0;transition:opacity .8s}
+body.playing #hud{opacity:1}
+.left{display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:min(78vw,520px)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 11px 5px 6px;border-radius:999px;background:rgba(255,247,230,.9);box-shadow:0 2px 0 rgba(74,52,35,.18),0 6px 18px rgba(30,20,10,.18);font-size:15px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.chip b{font-weight:600;font-size:16px}
+.chip.sm{padding:3px 9px 3px 4px;font-size:13px}.chip.sm b{font-size:14px}.chip.sm .ic{width:19px;height:19px}
+#level{position:relative;overflow:hidden}
+#level i{position:absolute;left:8px;right:8px;bottom:2px;height:3px;border-radius:3px;background:rgba(58,127,184,.18)}
+#level i::after{content:"";position:absolute;inset:0;width:var(--p);background:#4da3e6;border-radius:3px}
+#inv{display:flex;gap:5px;flex-wrap:wrap}
+#hint{max-width:300px;padding:7px 12px;border-radius:14px;background:rgba(40,30,20,.62);color:#fff8e8;font-size:13.5px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#hint b{color:var(--honey)}
+.right{display:flex;gap:8px;pointer-events:auto}
+.round{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(255,247,230,.9);box-shadow:0 2px 0 rgba(74,52,35,.2),0 6px 18px rgba(30,20,10,.2);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.round svg{width:24px;height:24px}
+#btnMap{width:auto;padding:0 15px 0 11px;border-radius:999px;gap:6px;display:flex;align-items:center;font-family:Fredoka;font-weight:600;font-size:16px}
+#btnMap.on{background:var(--honey)}
+#btnSound.off .w{display:none}
+
+/* labels */
+#labels{position:fixed;inset:0;pointer-events:none}
+.label{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;padding:4px 11px 5px;border-radius:12px;background:rgba(255,247,230,.92);box-shadow:0 3px 12px rgba(30,20,10,.25);white-space:nowrap;transform-origin:50% 100%;transition:opacity .25s;will-change:transform}
+.label::after{content:"";position:absolute;bottom:-6px;left:50%;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:rgba(255,247,230,.92)}
+.label b{font-size:14px;font-weight:600}
+.label .st,.label .bar{display:none}
+.label.full .st{display:block;font-size:12px;color:var(--ink2)}
+.label.full .bar{display:block;width:100%;margin-top:3px}
+.label.hide{opacity:0;pointer-events:none}
+.label.ready{background:#fff1c4}.label.ready::after{border-top-color:#fff1c4}
+.label.ready b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--leaf);margin-right:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(90,154,60,.25)}
+.label.idle b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rose);margin-right:6px;vertical-align:1px}
+.label.goal{box-shadow:0 0 0 3px var(--honey),0 3px 14px rgba(30,20,10,.3);animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{margin-top:-5px}}
+.bar{display:block;height:6px;border-radius:6px;background:rgba(74,52,35,.12);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#8cc04a,#5a9a3c);border-radius:6px;transition:width .3s}
+
+/* thumb controls */
+#joy{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:radial-gradient(circle,rgba(255,247,230,.18),rgba(255,247,230,.06));border:2px solid rgba(255,247,230,.45);pointer-events:none;opacity:0;transition:opacity .15s}
+#joy.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,247,230,.85);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#joyHint{position:fixed;left:calc(var(--sl) + 26px);bottom:calc(var(--sb) + 26px);width:96px;height:96px;border-radius:50%;border:2px dashed rgba(255,247,230,.45);display:grid;place-items:center;color:rgba(255,247,230,.8);font:600 12px Fredoka;text-align:center;pointer-events:none;opacity:0;transition:opacity .6s}
+body.playing.touch #joyHint{opacity:1}
+body.moved #joyHint,body.mapmode #joyHint{opacity:0}
+#btnUse{position:fixed;right:calc(var(--sr) + 18px);bottom:calc(var(--sb) + 22px);min-height:58px;padding:0 22px 0 16px;border-radius:999px;background:var(--honey);box-shadow:0 4px 0 #b9832a,0 10px 24px rgba(30,20,10,.3);display:flex;align-items:center;gap:8px;font:600 17px Fredoka;color:#3b2716}
+#btnUse::before{content:"";width:26px;height:26px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 11l8-6 8 6v9a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z' fill='%233b2716'/%3E%3C/svg%3E")}
+#btnUse:active{transform:translateY(3px);box-shadow:0 1px 0 #b9832a}
+#btnUse[hidden]{display:none}
+
+/* panels */
+.sheet{position:fixed;left:50%;bottom:0;width:min(560px,100%);max-height:min(72vh,640px);transform:translate(-50%,105%);transition:transform .35s cubic-bezier(.2,.9,.3,1.1);background:var(--paper);border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(20,12,6,.35);display:flex;flex-direction:column;padding-bottom:var(--sb)}
+.sheet.open{transform:translate(-50%,0)}
+.sheet header{display:flex;align-items:center;gap:10px;padding:16px 18px 10px;border-bottom:1px dashed var(--line)}
+.sheet header div{flex:1}
+.sheet h2{margin:0;font-size:24px;line-height:1.05;font-weight:600}
+.sheet header p{margin:2px 0 0;font-size:13px;color:var(--ink2)}
+.close{width:44px;height:44px;border-radius:50%;background:var(--paper2);font-size:22px;line-height:1}
+.body{overflow-y:auto;padding:12px 16px 18px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.lead{margin:0 0 12px;color:var(--ink2);font-size:14px}
+.small{font-size:13px;color:var(--ink2);margin:4px 0}
+h4{margin:16px 0 8px;font:600 15px Fredoka;color:var(--ink2)}
+.row{display:flex;gap:8px;margin-top:12px}.row .btn{flex:1}.row.tight{margin-top:8px}
+.btn{min-height:46px;padding:0 16px;border-radius:14px;background:var(--paper2);font-weight:600;font-size:16px;box-shadow:0 3px 0 rgba(74,52,35,.18)}
+.btn.primary{background:var(--leaf);color:#fff;box-shadow:0 3px 0 var(--leaf2)}
+.btn.ghost{flex:0 0 46px;padding:0;font-size:20px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 rgba(74,52,35,.2)}
+.plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.plot,.hen{min-height:92px;border-radius:16px;background:#fff;border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px;font:600 15px Fredoka}
+.plot .ic,.hen .ic{width:30px;height:30px}
+.plot small,.hen small{font:700 11.5px Nunito;color:var(--ink2);display:flex;align-items:center;gap:3px}
+.plot.ready,.hen.ready{border-color:var(--honey);background:#fff6d8;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px rgba(242,181,68,.35)}}
+.plot.locked{background:repeating-linear-gradient(45deg,#f3e6cc,#f3e6cc 8px,#efdfc1 8px,#efdfc1 16px);color:var(--ink2);text-align:center}
+.plot.growing .bar,.hen .bar{width:80%;margin-top:4px}
+.ic.grow{filter:hue-rotate(40deg) saturate(.8)}
+.recipe{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:#fff;border:2px solid var(--line);margin-bottom:8px}
+.recipe.locked{opacity:.6}
+.rinfo{flex:1;display:flex;flex-direction:column;gap:3px}
+.rinfo b{font:600 16px Fredoka}
+.needs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--ink2)}
+.need{display:inline-flex;align-items:center;gap:2px;padding:1px 7px 1px 3px;border-radius:999px;background:var(--paper2);font-weight:800;color:var(--ink)}
+.need .ic{width:17px;height:17px}.need.short{background:#fbd9cf;color:#a0402a}
+.time{font-weight:800}.time::before{content:"⏱ ";font-weight:400}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slot{min-height:76px;border-radius:14px;background:#fff;border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;gap:2px}
+.slot .ic{width:28px;height:28px}.slot small{font-weight:800;font-size:12px;color:var(--ink2)}.slot .bar{width:80%}
+.slot.empty{border-style:dashed;background:transparent}
+.slot.done{border-color:var(--honey);background:#fff6d8}
+.orders{display:grid;gap:8px}
+.order{padding:10px 12px;border-radius:16px;background:#fff;border:2px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.order.ok{border-color:var(--leaf)}
+.order .who{font:600 15px Fredoka}
+.order .reward{grid-row:1;grid-column:2;display:flex;gap:4px;align-items:center;font-weight:800}
+.order .needs{grid-column:1/-1}
+.order .row{grid-column:1/-1}
+.sells{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}
+.sell{min-height:70px;border-radius:14px;background:#fff;border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.sell b{font:600 15px Fredoka}.sell small{font-weight:800;color:#a07a10;font-size:12px}
+.sell:disabled{opacity:.45}
+.stat{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:16px;background:#fff;border:2px solid var(--line);margin-bottom:8px}
+.stat>div{flex:1;display:flex;flex-direction:column;gap:4px}.stat small{color:var(--ink2);font-size:12px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.seg button{min-height:42px;padding:0 14px;border-radius:12px;background:var(--paper2);font:600 15px Fredoka}
+.seg button.on{background:var(--leaf);color:#fff}
+#resetGame{color:#a0402a}
+
+/* toasts */
+#toasts{position:fixed;left:50%;top:calc(var(--st) + 96px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:5}
+.toast{display:flex;align-items:center;gap:6px;padding:7px 14px 7px 8px;border-radius:999px;background:rgba(255,247,230,.95);font:600 15px Fredoka;box-shadow:0 6px 18px rgba(20,12,6,.25);animation:tin .3s ease-out;transition:opacity .4s,transform .4s}
+.toast.out{opacity:0;transform:translateY(-12px)}
+.toast.big{background:var(--honey);font-size:18px;padding:10px 18px 10px 10px}
+.toast.goal{background:rgba(40,30,20,.82);color:#fff8e8;font:700 14px Nunito;max-width:86vw;white-space:normal;text-align:center;padding:8px 14px}
+.toast.goal b{color:var(--honey)}
+@keyframes tin{from{opacity:0;transform:translateY(10px) scale(.95)}}
+
+/* intro */
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:24px 24px calc(var(--sb) + 48px);text-align:center;background:linear-gradient(180deg,rgba(20,14,8,0) 35%,rgba(20,14,8,.55));color:#fff8e8;transition:opacity 1s}
+#intro.gone{opacity:0;pointer-events:none}
+#intro h1{margin:0;font:700 clamp(46px,11vw,84px)/1 Fredoka;letter-spacing:.01em;text-shadow:0 4px 30px rgba(120,60,10,.45)}
+#intro p{margin:10px 0 22px;max-width:30ch;font-size:16px;opacity:.92;text-wrap:balance}
+#start{min-height:58px;padding:0 34px;border-radius:999px;background:var(--honey);color:#3b2716;font:600 20px Fredoka;box-shadow:0 5px 0 #b9832a,0 14px 30px rgba(0,0,0,.35)}
+#intro small{margin-top:16px;opacity:.75;font-size:12.5px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#1f2a1c;color:#fff8e8;font:600 18px Fredoka}
+body.mapmode #btnUse{display:none}
+@media (prefers-reduced-motion: reduce){.label.goal,.plot.ready,.hen.ready{animation:none}}
+@media (max-width:420px){.chip{font-size:14px}.round{width:42px;height:42px}#btnMap{font-size:15px}#hint{font-size:12.5px;max-width:230px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loading">Growing the meadow…</div>
+
+<div id="hud">
+  <div class="left">
+    <div class="chips"><span class="chip" id="coins"></span><span class="chip" id="level"></span></div>
+    <div id="inv"></div>
+    <div id="hint" hidden></div>
+  </div>
+  <div class="right">
+    <button class="round" id="btnMap" aria-label="Toggle map view"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#f6e8cb" stroke="#4a3423" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="#4a3423" stroke-width="1.6"/></svg><span>Map</span></button>
+    <button class="round" id="btnSound" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#4a3423"/><path class="w" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="#4a3423" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button>
+    <button class="round" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="#4a3423" stroke-width="1.8"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="#4a3423" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+</div>
+
+<div id="labels"></div>
+<div id="joy"><div id="knob"></div></div>
+<div id="joyHint">drag here<br>to walk</div>
+<button id="btnUse" hidden>Open&nbsp;<span></span></button>
+<div id="toasts"></div>
+
+<section class="sheet" id="panel" aria-hidden="true">
+  <header><div><h2 id="panelTitle"></h2><p id="panelSub"></p></div><button class="close" id="panelClose" aria-label="Close">×</button></header>
+  <div class="body" id="panelBody"></div>
+</section>
+
+<section class="sheet" id="settings">
+  <header><div><h2>Settings</h2><p>Meadowvale · first playable slice</p></div><button class="close" id="setClose" aria-label="Close">×</button></header>
+  <div class="body">
+    <h4>Graphics quality</h4>
+    <div class="seg"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
+    <p class="small">Lower quality runs smoother on older phones. Changing it reloads the page.</p>
+    <h4>Time of day</h4>
+    <div class="seg"><button data-t="live">Live cycle</button><button data-t="dawn">Dawn</button><button data-t="golden">Golden hour</button><button data-t="noon">Noon</button><button data-t="night">Night</button></div>
+    <h4>Controls</h4>
+    <p class="small">Phone: drag the left side to walk, drag the right side to look, tap a building or the Open button. In the map, drag to pan and pinch to zoom.<br>Computer: WASD to walk (Shift to run), drag to look, E to open, M for the map.</p>
+    <h4>Farm</h4>
+    <button class="btn" id="resetGame">Start a new farm</button>
+  </div>
+</section>
+
+<div id="intro">
+  <h1>Meadowvale</h1>
+  <p>A little village at the edge of the hills. Walk its paths, tend the fields, and watch it grow.</p>
+  <button id="start">Enter the village</button>
+  <small>Best with sound on · headphones recommended</small>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

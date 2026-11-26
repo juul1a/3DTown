@@ -1,0 +1,17 @@
+{
+  "name": "meadowvale",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "npx esbuild src/main.js --bundle --servedir=. --outdir=. --serve=5173"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  },
+  "private": true,
+  "type": "module"
+}
