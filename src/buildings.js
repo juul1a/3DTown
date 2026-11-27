@@ -284,7 +284,7 @@ export function buildVillage(scene, tex) {
     const cap = at(new THREE.Mesh(new THREE.ConeGeometry(2.7, 3.2, 10), M.roofThatch), 0, 10.8, 0); cap.castShadow = true; g.add(cap);
     door(M, g, 0, 3.0, 2.2, 1.2);
     windowAt(M, g, 0, 6.2, 2.45, 0, 0.7, 0.9);
-    const hub = new THREE.Group(); hub.position.set(0, 8.4, 2.6); g.add(hub);
+    const hub = new THREE.Group(); hub.name = 'sails'; hub.position.set(0, 8.4, 2.6); g.add(hub);
     { const ax = cyl(0.35, 0.35, 0.8, M.woodDark, 10); ax.rotation.x = Math.PI / 2; hub.add(ax); }
     const sails = new THREE.Group(); sails.position.z = 0.45; hub.add(sails);
     for (let i = 0; i < 4; i++) {
@@ -313,7 +313,7 @@ export function buildVillage(scene, tex) {
     const ramp = at(box(0.6, 0.06, 1.6, M.wood), 0.9, 0.4, S.d / 2 + 0.7); ramp.rotation.x = 0.4; g.add(ramp);
     windowAt(M, g, -0.9, 1.9, S.d / 2 + 0.02, 0, 0.6, 0.5);
     // nests with eggs
-    const nestG = new THREE.Group(); nestG.position.set(-S.w / 2 - 0.6, 0, 0.4); g.add(nestG);
+    const nestG = new THREE.Group(); nestG.name = 'nests'; nestG.position.set(-S.w / 2 - 0.6, 0, 0.4); g.add(nestG);
     nestG.add(at(box(0.9, 0.55, 1.8, M.woodLight, 1), 0, 0.28, 0));
     for (let i = 0; i < 3; i++) nestG.add(at(cyl(0.3, 0.25, 0.12, M.hay, 10), 0, 0.6, -0.55 + i * 0.55));
     const eggs = [];

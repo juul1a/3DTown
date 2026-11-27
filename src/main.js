@@ -11,6 +11,7 @@ import { buildVillage, buildSmoke } from './buildings.js';
 import { heightAt, SITES } from './layout.js';
 import { createGame, ICONS, ITEMS } from './game.js';
 import { createAudio } from './audio.js';
+import { loadModels } from './models.js';
 import { clamp, lerp, smoothstep } from './noise.js';
 
 const $ = (s) => document.querySelector(s);
@@ -471,5 +472,6 @@ $('#start').addEventListener('click', () => {
   setTimeout(() => toast('Goal: ' + $('#hint').textContent, 'goal'), 900);
 });
 $('#loading').remove();
+loadModels(village).then((ids) => { if (ids.length) console.log('Meshy models:', ids.join(', ')); });
 requestAnimationFrame(frame);
 window.__game = { game, camera, player, scene, setTime: (t) => { settings.time = 'live'; timeOfDay = t; }, toggleMap, openPanel, start: () => $('#start').click() };
