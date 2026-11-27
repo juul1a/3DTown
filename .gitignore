@@ -1,2 +1,16 @@
 node_modules/
 dist/
+unity/Library/
+unity/Temp/
+unity/Obj/
+unity/Logs/
+unity/UserSettings/
+unity/Build/
+unity/Assets/Meadowvale/Generated/
+unity/Assets/Meadowvale/Generated.meta
+*.csproj
+*.sln
+unity/Assets/Meadowvale/ThirdParty/
+unity/Assets/Meadowvale/ThirdParty.meta
+ci/
+build/

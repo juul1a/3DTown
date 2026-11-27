@@ -1,0 +1,107 @@
+name: Unity build
+on:
+  push:
+    branches: [main]
+    paths: ['unity/**', 'scripts/polyhaven.mjs', '.github/workflows/unity.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: unity-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  UNITY_VERSION: 6000.0.60f1
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Android
+            image: android
+            cli: Android
+          - target: Linux
+            image: base
+            cli: Linux64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cache photo textures
+        uses: actions/cache@v4
+        with:
+          path: unity/Assets/Meadowvale/ThirdParty
+          key: polyhaven-${{ hashFiles('scripts/polyhaven.mjs') }}
+      - name: Fetch photo textures (Poly Haven, CC0)
+        continue-on-error: true
+        run: node scripts/polyhaven.mjs
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: library-${{ matrix.target }}-${{ env.UNITY_VERSION }}-${{ hashFiles('unity/Packages/manifest.json') }}
+          restore-keys: library-${{ matrix.target }}-${{ env.UNITY_VERSION }}-
+      - name: Build with Unity
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          mkdir -p ci build
+          if [ -z "$UNITY_LICENSE" ]; then
+            echo "::warning::UNITY_LICENSE secret is missing - add it under Settings > Secrets and variables > Actions."
+            echo "missing UNITY_LICENSE secret" > ci/status.txt
+            exit 1
+          fi
+          docker run --rm -v "$PWD":/w -w /w/unity -e UNITY_LICENSE \
+            unityci/editor:ubuntu-${UNITY_VERSION}-${{ matrix.image }}-3 bash -c '
+              mkdir -p /root/.local/share/unity3d/Unity
+              printf "%s" "$UNITY_LICENSE" > /root/.local/share/unity3d/Unity/Unity_lic.ulf
+              unity-editor -batchmode -nographics -quit -projectPath /w/unity -buildTarget ${{ matrix.cli }} \
+                -executeMethod Meadowvale.EditorTools.CIBuild.Build${{ matrix.target }} \
+                -buildNumber ${{ github.run_number }} -logFile /w/ci/unity.log
+            '
+          sudo chown -R "$USER" ci build unity || true
+          ls -la build/* || true
+          grep -q "result: Succeeded" ci/build-*.txt
+      - name: Take in-game screenshots
+        if: matrix.target == 'Linux' && success()
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglu1-mesa mesa-utils > /dev/null
+          chmod +x build/linux/Meadowvale.x86_64
+          timeout 900 xvfb-run -a -s "-screen 0 1600x900x24" build/linux/Meadowvale.x86_64 -force-glcore \
+            -screen-width 1600 -screen-height 900 -screen-fullscreen 0 -shots "$PWD/ci/shots" -logFile "$PWD/ci/player.log" || true
+          ls -la ci/shots || true
+      - name: Publish Android test app
+        if: matrix.target == 'Android' && success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-build-${{ github.run_number }}
+          name: Meadowvale Android test build ${{ github.run_number }}
+          body: Test build from commit ${{ github.sha }}. Open this page on your Android phone and tap Meadowvale.apk to install.
+          files: build/android/Meadowvale.apk
+          make_latest: true
+      - name: Send report to the ci-reports branch
+        if: always()
+        run: |
+          sudo chown -R "$USER" ci 2>/dev/null || true
+          git config user.name "ci-bot"; git config user.email "actions@users.noreply.github.com"
+          D=/tmp/rep/${{ matrix.target }}
+          if git fetch -q origin ci-reports 2>/dev/null; then git worktree add -q /tmp/rep origin/ci-reports && (cd /tmp/rep && git checkout -q -B ci-reports); else git worktree add -q --detach /tmp/rep && (cd /tmp/rep && git checkout -q --orphan ci-reports && git rm -rqf . || true); fi
+          rm -rf "$D"; mkdir -p "$D"
+          cp -r ci/shots "$D/" 2>/dev/null || true
+          cp ci/*.txt ci/*.json "$D/" 2>/dev/null || true
+          if [ -f ci/unity.log ]; then
+            grep -nE "error CS|Error|Exception|Licens|license|Build Finished|\[Meadowvale\]" ci/unity.log | head -400 > "$D/highlights.txt" || true
+            tail -n 500 ci/unity.log > "$D/unity-tail.log"
+          fi
+          [ -f ci/player.log ] && tail -n 300 ci/player.log > "$D/player-tail.log" || true
+          echo "run ${{ github.run_number }} | commit ${{ github.sha }} | job ${{ job.status }} | $(date -u)" > "$D/run.txt"
+          cd /tmp/rep && git add -A && git commit -qm "Report: run ${{ github.run_number }} ${{ matrix.target }}" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase origin ci-reports 2>/dev/null || true; git push -q origin HEAD:ci-reports && break; sleep $((i*4)); done
